@@ -1,6 +1,6 @@
 import os
-from unittest.mock import inplace
 
+import numpy as np
 import pandas as pd
 
 # The following line was for debugging
@@ -25,22 +25,37 @@ df.sort_values(by=['number_date', 'ticker', 'marketID'], inplace=True)
 df.drop_duplicates(subset=df.columns.difference(['marketID']), inplace=True)
 df.reset_index(drop=True, inplace=True)
 
-print(df.columns)
-print("Shape: {}".format(df.shape))
+df["positive_return"] = df["adjusted_close"] > df["open"]
+# print(df.columns)
+# print("Shape: {}".format(df.shape))
 
-print(df.head(4).to_string())
+#print(df.head(4).to_string())
 
-print(df.info)
+#print(df.info)
 
 # Group by date, extract the date keys
-date_groups = df.groupby(df.number_date, sort=False)
-keys = [key for key, _ in date_groups]
+# date_groups = df.groupby(df.number_date, sort=False)
+# keys = [key for key, _ in date_groups]
+
+# date_groups = df.groupby([df.number_date, df.ticker])['open'].sum() # , sort=False
+# date_groups = date_groups.unstack().reset_index()
+# date_groups.set_index('number_date')
+# print(date_groups.head())
+
+new_frame = df.pivot_table(index='number_date', columns='ticker', values='positive_return')
+print(new_frame.shape)
+print(new_frame.head())
 
 # Dump em
 # print("Dates size: {}".format(len(keys)))
-# print("Dates: {}".format(keys))
-
-first_group = date_groups.get_group(keys[0])
-print("First group: {}".format(first_group))
+# # print("Dates: {}".format(keys))
+#
+# first_group = date_groups.get_group(keys[0])
+#
+# print("Max group: {}".format(date_groups.max()))
 # Debug statement - returns true
 # print(pd.Series(keys).is_monotonic_increasing)
+
+# sizes = df.groupby(df.number_date).size
+
+# print(np.mean(sizes))
