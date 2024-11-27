@@ -3,6 +3,8 @@ import os
 import numpy as np
 import pandas as pd
 
+from task_2 import task_2
+
 # The following line was for debugging
 # pd.options.display.float_format = "{:.18f}".format
 
@@ -16,46 +18,30 @@ csv_list = [
                 csv_folder + 'sp500.csv'
            ]
 
-# Load them in, sort them, then drop dupes (ignoring market ID)
+# Use this to appropriately map data in the pivoted table
+def is_pos_return(x):
+    if x <= 0:
+        return False
+    else:
+        return True
+
+# Load them in
 df = pd.concat(map(pd.read_csv, csv_list))
 
-# TODO: This knocks out a lot of duplicates
+
+# Round the decimal places in float values to 2 places, knock out duplicates
 df = df.round(2)
+#TODO: I don't think the sort is actually necessary
 df.sort_values(by=['number_date', 'ticker', 'marketID'], inplace=True)
 df.drop_duplicates(subset=df.columns.difference(['marketID']), inplace=True)
 df.reset_index(drop=True, inplace=True)
 
 df["positive_return"] = df["adjusted_close"] > df["open"]
-# print(df.columns)
-# print("Shape: {}".format(df.shape))
 
-#print(df.head(4).to_string())
-
-#print(df.info)
-
-# Group by date, extract the date keys
-# date_groups = df.groupby(df.number_date, sort=False)
-# keys = [key for key, _ in date_groups]
-
-# date_groups = df.groupby([df.number_date, df.ticker])['open'].sum() # , sort=False
-# date_groups = date_groups.unstack().reset_index()
-# date_groups.set_index('number_date')
-# print(date_groups.head())
-
+# Reshape the data - only include the information we need and pivot it
 new_frame = df.pivot_table(index='number_date', columns='ticker', values='positive_return')
-print(new_frame.shape)
-print(new_frame.head())
+new_frame.fillna(0, inplace=True)
+new_frame = new_frame.map(is_pos_return)
 
-# Dump em
-# print("Dates size: {}".format(len(keys)))
-# # print("Dates: {}".format(keys))
-#
-# first_group = date_groups.get_group(keys[0])
-#
-# print("Max group: {}".format(date_groups.max()))
-# Debug statement - returns true
-# print(pd.Series(keys).is_monotonic_increasing)
-
-# sizes = df.groupby(df.number_date).size
-
-# print(np.mean(sizes))
+# Call task 2 methods
+# task_2(new_frame)
