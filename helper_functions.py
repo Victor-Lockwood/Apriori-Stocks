@@ -3,6 +3,7 @@ Calculate the support of a given item set.
 
 Returns the total number of occurrences / the total number of transactions.
 """
+import numpy as np
 
 
 def calculate_support(item_set, transactions):
@@ -27,7 +28,69 @@ def generate_new_combinations(old_combinations, k, items):
 
     return new_combinations
 
-def apriori(transactions, support_threshold):
+# Use this to appropriately map data in the pivoted table
+def is_pos_return(x):
+    if x <= 0:
+        return False
+    else:
+        return True
+
+"""
+Modified from apriori_tutorial
+"""
+def apriori(df, transactions, support_threshold):
+    num_transactions = len(transactions)
+
+    # While we have the transactions processed already, if we restructure the original frame and process that we can actually get the frequent-1 item sets quicker by
+    # pivoting and doing a sum on the old frame.  Doing this now means we can knock out a lot of unnecessary processing of items that aren't frequent later
+
+    # Add in a new column that lets us know if there was a positive return for that day
+    df["positive_return"] = df["adjusted_close"] > df["open"]
+
+    # Pivot the table - our index is the numerical date, our tickers are now columns, and the values are the positive return column's values
+    df = df.pivot_table(index='number_date', columns='ticker', values='positive_return')
+    # Fill any NaNs as 0s
+    df.fillna(0, inplace=True)
+    # Change to True and False values
+    df = df.map(is_pos_return)
+
+    # This works because Trues are treated as 1s and Falses are treated as 0s
+    frequent_1_item_set = np.divide(np.sum(df, axis=0), num_transactions)
+    frequent_1_item_set = frequent_1_item_set[frequent_1_item_set > support_threshold]
+
+    #TODO: It's a bit stickier to do this for multiple columns, but I might be able to use my old code in main_old.py
+
+    # Crunched up for loop - our initial list is a list of sets of individual items
+    # Use this instead of pulling the raw item set from transactions - if it's not in the frequent 1 set, it's not gonna be frequent anywhere else
+    current_item_sets = [{item} for item in frequent_1_item_set.keys()]
+    items = set(item for item in frequent_1_item_set.keys())
+    frequent_item_sets = list(current_item_sets)
+    k = 2
+
+    # Generate the first set of combos of size 2
+    current_item_sets = generate_new_combinations(current_item_sets, k, items)
+
+    # Go forth!
+    while current_item_sets:
+        print(f"Calculating itemsets of size {k}")
+
+        # For each item set in the current list of item sets, make a tuple of that and its calculated support
+        item_set_support = [(item_set, calculate_support(item_set, transactions)) for item_set in current_item_sets]
+
+        # Go through the item_sets in our just calculated list of item sets with supports, add in the item set if the support is >= the threshold
+        current_item_sets = [item_set for item_set, support in item_set_support if support >= support_threshold]
+
+        frequent_item_sets.extend(current_item_sets)
+
+        current_item_sets = generate_new_combinations(current_item_sets, k+1, items)
+        k+=1
+
+    return frequent_item_sets
+
+"""
+Code from the tutorial
+"""
+def apriori_tutorial(transactions, support_threshold):
     items = set(item for transaction in transactions for item in transaction)
     first_sets = set()
     current_item_sets = [{item} for item in items]
