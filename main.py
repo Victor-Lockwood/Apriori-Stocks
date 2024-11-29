@@ -16,9 +16,9 @@ csv_folder = os.path.curdir + "/stock_data/"
 
 csv_list = [
                 csv_folder + 'forbes2000.csv',
-                # csv_folder + 'nasdaq.csv',
-                # csv_folder + 'nyse.csv',
-                # csv_folder + 'sp500.csv'
+                csv_folder + 'nasdaq.csv',
+                csv_folder + 'nyse.csv',
+                csv_folder + 'sp500.csv'
            ]
 
 # Load them in
@@ -43,13 +43,16 @@ for date, group in df.groupby('number_date'):
         transactions.append(purchased)
 
 
-frequent_item_sets = apriori(df, transactions, 0.3)
 
-for item_set in frequent_item_sets:
-    print(item_set)
 
 if tutorial:
     print("*** TUTORIAL APRIORI ***")
     frequent_item_sets_tutorial = apriori_tutorial(transactions, 0.3)
     for item_set in frequent_item_sets_tutorial:
+        print(item_set)
+
+else:
+    frequent_item_sets = apriori(df, transactions, 0.3)
+
+    for item_set in frequent_item_sets:
         print(item_set)

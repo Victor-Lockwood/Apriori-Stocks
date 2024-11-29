@@ -3,6 +3,8 @@ Calculate the support of a given item set.
 
 Returns the total number of occurrences / the total number of transactions.
 """
+import itertools
+
 import numpy as np
 
 
@@ -16,7 +18,7 @@ def calculate_support(item_set, transactions):
 Given previous item sets, create a new combination by adding in items not already in the set.
 Return those with a length of k.
 """
-def generate_new_combinations(old_combinations, k, items):
+def generate_new_combinations_tutorial(old_combinations, k, items):
     new_combinations = set()
 
     for combination in old_combinations:
@@ -27,6 +29,28 @@ def generate_new_combinations(old_combinations, k, items):
                     new_combinations.add(candidate)
 
     return new_combinations
+
+"""
+Given the previous item set of length k-1, generate new sets of length k by combining sets where items 0 - (k-2) match.
+This throws out a lot of extra/unnecessary items.  This is the Fk-1 x Fk-2 pattern.
+
+Only works if k-2 >= 0 (eg. used for k=3 and above).
+"""
+def generate_new_combinations(old_combinations, k):
+    new_combinations = set()
+
+    if (k - 2) <= 0:
+        print("Invalid k for this function")
+        return new_combinations
+
+    for i in range(len(old_combinations)):
+        current_set = list(old_combinations)[i]
+        for j in range(i+1, len(old_combinations)):
+            compare_set = list(old_combinations)[j]
+            if current_set[:(k-2)] == compare_set[:(k-2)]:
+                new_combinations.add(tuple(sorted(set(current_set).union(set(compare_set)))))
+
+    return sorted(new_combinations)
 
 # Use this to appropriately map data in the pivoted table
 def is_pos_return(x):
@@ -63,12 +87,15 @@ def apriori(df, transactions, support_threshold):
     # Crunched up for loop - our initial list is a list of sets of individual items
     # Use this instead of pulling the raw item set from transactions - if it's not in the frequent 1 set, it's not gonna be frequent anywhere else
     current_item_sets = [{item} for item in frequent_1_item_set.keys()]
-    items = set(item for item in frequent_1_item_set.keys())
     frequent_item_sets = list(current_item_sets)
     k = 2
 
     # Generate the first set of combos of size 2
-    current_item_sets = generate_new_combinations(current_item_sets, k, items)
+    current_item_sets = sorted(set(itertools.combinations(frequent_1_item_set.keys(), k)))
+
+    # Debugging for generating size 3
+    #current_item_sets_test_tutorial = generate_new_combinations_tutorial(current_item_sets, k + 1, items)
+    #current_item_sets_test_new = generate_new_combinations(current_item_sets, k + 1)
 
     # Go forth!
     while current_item_sets:
@@ -82,7 +109,9 @@ def apriori(df, transactions, support_threshold):
 
         frequent_item_sets.extend(current_item_sets)
 
-        current_item_sets = generate_new_combinations(current_item_sets, k+1, items)
+        # Sorting happens inside generate_new_combinations, so we're alright here
+        current_item_sets = generate_new_combinations(current_item_sets, k+1)
+        # current_item_sets_test = generate_new_combinations_tutorial(current_item_sets, k + 1, items)
         k+=1
 
     return frequent_item_sets
@@ -107,7 +136,7 @@ def apriori_tutorial(transactions, support_threshold):
         if k == 1:
             first_sets = set(item for current_item_set  in current_item_sets for item in current_item_set)
 
-        current_item_sets = generate_new_combinations(current_item_sets, k+1, first_sets)
+        current_item_sets = generate_new_combinations_tutorial(current_item_sets, k+1, first_sets)
         k+=1
 
     return frequent_item_sets
