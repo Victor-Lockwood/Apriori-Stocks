@@ -8,6 +8,29 @@ import itertools
 import numpy as np
 
 
+"""
+Tutorial code uses calculate_support, but if we use this method - processing via the dataframe - it's much faster.
+"""
+def process_combinations(df, combs, k, frequent_item_sets, threshold_scale):
+    current_items = []
+    num_rows = df.shape[0]
+
+    # Need a value to match against for each column
+    val_list = [True] * k
+
+    # Go through our column combinations
+    for comb in combs:
+        # Isolate the columns in the dataframe, then count up the rows where they are all true
+        freq = (df[list(comb)] == val_list).all(axis=1).sum()
+        if (freq.item() / num_rows) >= threshold_scale:
+            frequent_item_sets.append({comb: (freq.item() / num_rows)})
+            current_items.append(comb)
+
+    return current_items
+
+"""
+Tutorial's method of calculating support.
+"""
 def calculate_support(item_set, transactions):
     # For each transaction, if the given item_set is a subset of the transaction, increment the count by 1
     count = sum(1 for transaction in transactions if set(item_set).issubset(transaction))
@@ -60,13 +83,12 @@ def is_pos_return(x):
         return True
 
 """
-Modified from apriori_tutorial
+Modified from apriori_tutorial.  Makes use of the dataframe and its available functions to process the data.
 """
-def apriori(df, transactions, support_threshold):
-    num_transactions = len(transactions)
-
-    # While we have the transactions processed already, if we restructure the original frame and process that we can actually get the frequent-1 item sets quicker by
-    # pivoting and doing a sum on the old frame.  Doing this now means we can knock out a lot of unnecessary processing of items that aren't frequent later
+def apriori(df, support_threshold):
+    # If we restructure the original frame and process that we can actually get the frequent-1 item sets quicker than the tutorial by
+    # pivoting and doing a sum on the old frame.  Doing this now means we can knock out a lot of unnecessary processing of items that aren't frequent later.
+    # The longest part of this is converting the 0s and 1s to Trues and Falses.  We probably don't actually need to do that.
 
     # Add in a new column that lets us know if there was a positive return for that day
     df["positive_return"] = df["adjusted_close"] > df["open"]
@@ -76,42 +98,36 @@ def apriori(df, transactions, support_threshold):
     # Fill any NaNs as 0s
     df.fillna(0, inplace=True)
     # Change to True and False values
-    df = df.map(is_pos_return)
+    #df = df.map(is_pos_return)
+
+    num_transactions = df.shape[0]
+
+    print("Calculating item sets of size 1")
 
     # This works because Trues are treated as 1s and Falses are treated as 0s
     frequent_1_item_set = np.divide(np.sum(df, axis=0), num_transactions)
-    frequent_1_item_set = frequent_1_item_set[frequent_1_item_set > support_threshold]
+    frequent_1_item_set = frequent_1_item_set[frequent_1_item_set >= support_threshold]
 
-    #TODO: It's a bit stickier to do this for multiple columns, but I might be able to use my old code in main_old.py
+    frequent_item_sets = []
 
-    # Crunched up for loop - our initial list is a list of sets of individual items
-    # Use this instead of pulling the raw item set from transactions - if it's not in the frequent 1 set, it's not gonna be frequent anywhere else
-    current_item_sets = [{item} for item in frequent_1_item_set.keys()]
-    frequent_item_sets = list(current_item_sets)
+    for key in frequent_1_item_set.keys():
+        frequent_item_sets.append({key : frequent_1_item_set.get(key).item()})
+
     k = 2
 
     # Generate the first set of combos of size 2
+    # Use the frequent 1 set first instead of pulling the raw item set from transactions - if it's not in the frequent 1 set, it's not gonna be frequent anywhere else
     current_item_sets = sorted(set(itertools.combinations(frequent_1_item_set.keys(), k)))
-
-    # Debugging for generating size 3
-    #current_item_sets_test_tutorial = generate_new_combinations_tutorial(current_item_sets, k + 1, items)
-    #current_item_sets_test_new = generate_new_combinations(current_item_sets, k + 1)
 
     # Go forth!
     while current_item_sets:
-        print(f"Calculating itemsets of size {k}")
+        print(f"Calculating item sets of size {k}")
 
-        # For each item set in the current list of item sets, make a tuple of that and its calculated support
-        item_set_support = [(item_set, calculate_support(item_set, transactions)) for item_set in current_item_sets]
+        # Use the dataframe for this - it's a lot zippier!
+        current_item_sets = process_combinations(df, current_item_sets, k, frequent_item_sets, support_threshold)
 
-        # Go through the item_sets in our just calculated list of item sets with supports, add in the item set if the support is >= the threshold
-        current_item_sets = [item_set for item_set, support in item_set_support if support >= support_threshold]
-
-        frequent_item_sets.extend(current_item_sets)
-
-        # Sorting happens inside generate_new_combinations, so we're alright here
         current_item_sets = generate_new_combinations(current_item_sets, k+1)
-        # current_item_sets_test = generate_new_combinations_tutorial(current_item_sets, k + 1, items)
+
         k+=1
 
     return frequent_item_sets

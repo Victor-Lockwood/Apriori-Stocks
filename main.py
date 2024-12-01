@@ -32,27 +32,25 @@ df.sort_values(by=['number_date', 'ticker', 'marketID'], inplace=True)
 df.drop_duplicates(subset=df.columns.difference(['marketID']), inplace=True)
 df.reset_index(drop=True, inplace=True)
 
-transactions = []
-
-for date, group in df.groupby('number_date'):
-    # Turn each group array into lists of only the tickers that sold on that day
-    purchased = group[group['adjusted_close'] > group['open']]['ticker'].tolist()
-
-    # Makes sure that if nothing was purchased on a given day, it doesn't get added
-    if purchased:
-        transactions.append(purchased)
-
-
-
-
 if tutorial:
     print("*** TUTORIAL APRIORI ***")
+
+    transactions = []
+
+    for date, group in df.groupby('number_date'):
+        # Turn each group array into lists of only the tickers that sold on that day
+        purchased = group[group['adjusted_close'] > group['open']]['ticker'].tolist()
+
+        # Makes sure that if nothing was purchased on a given day, it doesn't get added
+        if purchased:
+            transactions.append(purchased)
+
     frequent_item_sets_tutorial = apriori_tutorial(transactions, 0.3)
     for item_set in frequent_item_sets_tutorial:
         print(item_set)
 
 else:
-    frequent_item_sets = apriori(df, transactions, 0.3)
+    frequent_item_sets = apriori(df, 0.3)
 
     for item_set in frequent_item_sets:
         print(item_set)
