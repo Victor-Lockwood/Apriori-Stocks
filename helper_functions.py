@@ -13,25 +13,46 @@ Tutorial code uses calculate_support, but if we use this method - processing via
 """
 def process_combinations(df, combs, k, frequent_item_sets, threshold_scale):
     current_items = []
-    num_rows = df.shape[0]
-
-    # Need a value to match against for each column
-    val_list = [True] * k
 
     # Go through our column combinations
     for comb in combs:
-        # Isolate the columns in the dataframe, then count up the rows where they are all true
-        freq = (df[list(comb)] == val_list).all(axis=1).sum()
-        if (freq.item() / num_rows) >= threshold_scale:
-            frequent_item_sets.append({comb: (freq.item() / num_rows)})
+        support = calculate_support(df, comb, k)
+        if support >= threshold_scale:
+            frequent_item_sets.append((comb, support))
             current_items.append(comb)
 
     return current_items
 
+
+"""
+Calculate the support for a given combination of items.
+"""
+def calculate_support(df, item_set, k):
+    num_rows = df.shape[0]
+
+    freq = calculate_frequency(df, item_set, k)
+
+    return freq / num_rows
+
+"""
+Calculate the frequency of an item set in the dataframe.
+"""
+def calculate_frequency(df, item_set, k):
+    if k > 1:
+        # Need a value to match against for each column
+        val_list = [True] * k
+
+        # Isolate the columns in the dataframe, then count up the rows where they are all true
+        freq = (df[list(item_set)] == val_list).all(axis=1).sum()
+    else:
+        freq = (df[item_set] == True).sum()
+
+    return freq.item()
+
 """
 Tutorial's method of calculating support.
 """
-def calculate_support(item_set, transactions):
+def calculate_support_tutorial(item_set, transactions):
     # For each transaction, if the given item_set is a subset of the transaction, increment the count by 1
     count = sum(1 for transaction in transactions if set(item_set).issubset(transaction))
     return count/len(transactions)
@@ -86,19 +107,6 @@ def is_pos_return(x):
 Modified from apriori_tutorial.  Makes use of the dataframe and its available functions to process the data.
 """
 def apriori(df, support_threshold):
-    # If we restructure the original frame and process that we can actually get the frequent-1 item sets quicker than the tutorial by
-    # pivoting and doing a sum on the old frame.  Doing this now means we can knock out a lot of unnecessary processing of items that aren't frequent later.
-    # The longest part of this is converting the 0s and 1s to Trues and Falses.  We probably don't actually need to do that.
-
-    # Add in a new column that lets us know if there was a positive return for that day
-    df["positive_return"] = df["adjusted_close"] > df["open"]
-
-    # Pivot the table - our index is the numerical date, our tickers are now columns, and the values are the positive return column's values
-    df = df.pivot_table(index='number_date', columns='ticker', values='positive_return')
-    # Fill any NaNs as 0s
-    df.fillna(0, inplace=True)
-    # Change to True and False values
-    #df = df.map(is_pos_return)
 
     num_transactions = df.shape[0]
 
@@ -111,7 +119,7 @@ def apriori(df, support_threshold):
     frequent_item_sets = []
 
     for key in frequent_1_item_set.keys():
-        frequent_item_sets.append({key : frequent_1_item_set.get(key).item()})
+        frequent_item_sets.append((key , frequent_1_item_set.get(key).item()))
 
     k = 2
 
@@ -132,6 +140,60 @@ def apriori(df, support_threshold):
 
     return frequent_item_sets
 
+
+def association_rules(df, frequent_item_sets, confidence_threshold):
+    item_sets = list(dict(frequent_item_sets).keys())
+    rule_list = []
+
+    for item_set_full in item_sets:
+        # If it's a string, it's just one item
+        if isinstance(item_set_full, str):
+            continue
+        else:
+            item_set_combinations = sorted(set(itertools.combinations(item_set_full, len(item_set_full))))
+
+            for item_set in item_set_combinations:
+                # https://www.ibm.com/topics/apriori-algorithm for some help with calculations
+                # Confidence A (antecedent) and b (consequent): occurrences of A and B / occurrences of only A
+                antecedent = list(item_set)
+                full_occur = calculate_frequency(df, tuple(antecedent), len(antecedent))
+                consequent = [antecedent.pop()]
+                confidence = 100
+
+                # Previous confidence should be greater than the next generated rule's confidence,
+                # so as we go deeper, if we don't make the confidence threshold on a rule, we can move onto the next item set
+                while len(antecedent) > 0 and confidence >= confidence_threshold:
+                    a_occur = 0
+
+                    if len(antecedent) == 1:
+                        a_occur = calculate_frequency(df, antecedent[0], 1)
+                        a_support = calculate_support(df, antecedent[0], 1)
+                    else:
+                        a_occur = calculate_frequency(df, tuple(antecedent), len(antecedent))
+                        a_support = calculate_support(df, tuple(antecedent), len(antecedent))
+
+                    confidence = full_occur / a_occur
+                    lift = confidence / a_support
+
+                    if confidence >= confidence_threshold:
+                        rule_list.append({
+                            'antecedent': antecedent.copy(),
+                            'consequent': consequent.copy(),
+                            'confidence': confidence,
+                            "lift": lift
+                        })
+
+                    consequent.append(antecedent.pop())
+
+                    #antecedent.pop()
+
+    return rule_list
+
+
+
+
+
+
 """
 Code from the tutorial
 """
@@ -144,7 +206,7 @@ def apriori_tutorial(transactions, support_threshold):
 
     while current_item_sets:
         print(f"Calculating itemsets of size {k}")
-        item_set_support = [(item_set, calculate_support(item_set, transactions)) for item_set in current_item_sets]
+        item_set_support = [(item_set, calculate_support_tutorial(item_set, transactions)) for item_set in current_item_sets]
         current_item_sets = [item_set for item_set, support in item_set_support if support >= support_threshold]
         frequent_item_sets.extend(current_item_sets)
 
