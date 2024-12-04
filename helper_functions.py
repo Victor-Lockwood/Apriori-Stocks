@@ -50,31 +50,6 @@ def calculate_frequency(df, item_set, k):
     return freq.item()
 
 """
-Tutorial's method of calculating support.
-"""
-def calculate_support_tutorial(item_set, transactions):
-    # For each transaction, if the given item_set is a subset of the transaction, increment the count by 1
-    count = sum(1 for transaction in transactions if set(item_set).issubset(transaction))
-    return count/len(transactions)
-
-
-"""
-Given previous item sets, create a new combination by adding in items not already in the set.
-Return those with a length of k.
-"""
-def generate_new_combinations_tutorial(old_combinations, k, items):
-    new_combinations = set()
-
-    for combination in old_combinations:
-        for item in items:
-            if item not in combination:
-                candidate = tuple(sorted(set(combination) | { item }))
-                if len(candidate) == k:
-                    new_combinations.add(candidate)
-
-    return new_combinations
-
-"""
 Given the previous item set of length k-1, generate new sets of length k by combining sets where items 0 - (k-2) match.
 This throws out a lot of extra/unnecessary items.  This is the Fk-1 x Fk-2 pattern.
 
@@ -188,33 +163,3 @@ def association_rules(df, frequent_item_sets, confidence_threshold):
                     #antecedent.pop()
 
     return rule_list
-
-
-
-
-
-
-"""
-Code from the tutorial
-"""
-def apriori_tutorial(transactions, support_threshold):
-    items = set(item for transaction in transactions for item in transaction)
-    first_sets = set()
-    current_item_sets = [{item} for item in items]
-    frequent_item_sets = []
-    k = 1
-
-    while current_item_sets:
-        print(f"Calculating itemsets of size {k}")
-        item_set_support = [(item_set, calculate_support_tutorial(item_set, transactions)) for item_set in current_item_sets]
-        current_item_sets = [item_set for item_set, support in item_set_support if support >= support_threshold]
-        frequent_item_sets.extend(current_item_sets)
-
-        # We don't want to generate sets with infrequent items - build off prior sets
-        if k == 1:
-            first_sets = set(item for current_item_set  in current_item_sets for item in current_item_set)
-
-        current_item_sets = generate_new_combinations_tutorial(current_item_sets, k+1, first_sets)
-        k+=1
-
-    return frequent_item_sets
